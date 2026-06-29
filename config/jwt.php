@@ -1,5 +1,9 @@
 <?php
 
+use Tymon\JWTAuth\Providers\Auth\Illuminate;
+use Tymon\JWTAuth\Providers\JWT\Lcobucci;
+use Tymon\JWTAuth\Providers\JWT\Provider;
+
 /*
  * This file is part of jwt-auth.
  *
@@ -8,6 +12,27 @@
  * For the full copyright and license information, please view the LICENSE
  * file that was distributed with this source code.
  */
+
+$loadKey = static function (?string $configuredKey, string $defaultPath): ?string {
+    $key = $configuredKey ?: $defaultPath;
+
+    if (str_contains($key, '-----BEGIN')) {
+        return $key;
+    }
+
+    $path = str_starts_with($key, 'file://')
+        ? substr($key, strlen('file://'))
+        : $key;
+
+    $isAbsolutePath = str_starts_with($path, DIRECTORY_SEPARATOR)
+        || preg_match('/^[A-Za-z]:[\\\\\\/]/', $path) === 1;
+
+    if (! $isAbsolutePath) {
+        $path = base_path($path);
+    }
+
+    return is_readable($path) ? file_get_contents($path) : null;
+};
 
 return [
 
@@ -57,7 +82,10 @@ return [
         |
         */
 
-        'public' => env('JWT_PUBLIC_KEY'),
+        'public' => $loadKey(
+            env('JWT_PUBLIC_KEY'),
+            storage_path('jwt/public.pem'),
+        ),
 
         /*
         |--------------------------------------------------------------------------
@@ -70,7 +98,10 @@ return [
         |
         */
 
-        'private' => env('JWT_PRIVATE_KEY'),
+        'private' => $loadKey(
+            env('JWT_PRIVATE_KEY'),
+            storage_path('jwt/private.pem'),
+        ),
 
         /*
         |--------------------------------------------------------------------------
@@ -131,7 +162,7 @@ return [
     |
     */
 
-    'algo' => env('JWT_ALGO', Tymon\JWTAuth\Providers\JWT\Provider::ALGO_HS256),
+    'algo' => env('JWT_ALGO', Provider::ALGO_ES256),
 
     /*
     |--------------------------------------------------------------------------
@@ -145,12 +176,8 @@ return [
     */
 
     'required_claims' => [
-        'iss',
-        'iat',
-        'exp',
-        'nbf',
         'sub',
-        'jti',
+        'exp',
     ],
 
     /*
@@ -272,7 +299,7 @@ return [
         |
         */
 
-        'jwt' => Tymon\JWTAuth\Providers\JWT\Lcobucci::class,
+        'jwt' => Lcobucci::class,
 
         /*
         |--------------------------------------------------------------------------
@@ -283,7 +310,7 @@ return [
         |
         */
 
-        'auth' => Tymon\JWTAuth\Providers\Auth\Illuminate::class,
+        'auth' => Illuminate::class,
 
         /*
         |--------------------------------------------------------------------------
